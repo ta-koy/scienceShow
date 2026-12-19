@@ -136,7 +136,7 @@ async function captureRegion(executable, scan, path) {
   await once(wait, 'close');
   if (code !== 0 || !existsSync(pending)) {
     rmSync(pending, { force: true });
-    throw new Error('調整した範囲を書き出せませんでした。床面と再構成範囲を開き直し、RealityScanを開いたまま次へ進んでください。');
+    throw new Error('調整した範囲を書き出せませんでした。「範囲指定」を開き直し、RealityScanを開いたまま次へ進んでください。');
   }
   try {
     await saveScanRegion(scan);
@@ -323,7 +323,7 @@ async function main() {
             stage('build', 'メッシュ生成・簡略化・テクスチャ生成を実行しています。');
             const buildSource = existsSync(regionProject) ? regionProject : project;
             if (existsSync(regionProject) && !existsSync(regionBox)) {
-              throw new Error('調整した範囲が保存されていません。「床面と再構成範囲」から調整し直してください。');
+              throw new Error('調整した範囲が保存されていません。「範囲指定」から調整し直してください。');
             }
             await python('scan_to_avatar.py', 'build', buildSource, model,
               ...(existsSync(regionBox) ? ['--region-file', regionBox] : []));
@@ -352,7 +352,7 @@ async function main() {
               stage('measure', '身長と正面の調整用プロジェクトを別に保存しています。');
               await python('scan_to_avatar.py', 'copy-project', measurementModel, axisProject);
             }
-            stage('measure', 'RealityScanで身長測定と正面合わせを開いています。');
+            stage('measure', 'RealityScanで身長の測定を開いています。');
             const scan = await launchScan(app, axisProject, 'ground', 'Avatar70k', measurementBox);
             const instructions = 'RealityScanの Set Ground Plane で頭を +Z、顔を -Y に向けます。F4（Define Distance）で靴底と頭頂を測り、プロジェクトを保存して、表示された距離の数値を入力してください。';
             const viewInstructions = `身長は面表示のメッシュで測定してください。点群が表示されている場合は「メッシュを面表示」を押してください。 ${instructions}`;
