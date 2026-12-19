@@ -2,13 +2,15 @@
 
 ※AI作成アプリ
 
-撮影した写真から、RealityScan・Mixamo・Shapeweldを使ってVRMを作るWindows用ツールです。メッシュの表示と調整はRealityScanで行います。撮影画像は各自で用意してください。
+RealityScanの作業をCLIで自動化し、撮影した写真からVRMアバターを作るWindows用ツールです。範囲・原点・身長はRealityScanで調整し、MixamoとShapeweldへのアップロードはブラウザーで行います。
 
-## セットアップ
+**[Windows版をダウンロード（IMG2VRM.zip）](https://github.com/ta-koy/scienceShow/releases/latest/download/IMG2VRM.zip)**
 
-1. Windowsに **RealityScan Desktop、Python 3.10以上、Node.js 22.12以上、EdgeまたはChrome** を用意します。PowerShellで `python --version` と `node --version` が実行できることを確認してください。
-2. [GitHubからZIPをダウンロード](https://github.com/ta-koy/scienceShow/archive/refs/heads/main.zip)して展開します。
-3. 展開したフォルダ内の **Start-Avatar.cmd** をダブルクリックします。初回はElectronと、必要に応じてPythonの依存パッケージをインストールするため、インターネット接続が必要です。
+## はじめ方
+
+1. **RealityScan Desktop、Python 3.10以上、Node.js 22.12以上、EdgeまたはChrome** を用意します。
+2. `IMG2VRM.zip` をすべて展開し、**Start-Avatar.cmd** をダブルクリックします。初回は依存パッケージのインストールにインターネット接続が必要です。
+3. アプリに写真フォルダをドロップし、目標身長と保存先を確認して **「処理を開始」** を押します。
 
 2回目以降は、同じファイルかスタートメニューの **IMG2VRM** から起動できます。タスクバーに置くには、スタートメニューのアプリを右クリックして **タスクバーにピン留めする** を選びます。
 
@@ -23,8 +25,6 @@
   ```
 
 ## 写真からVRMを作る
-
-「IMG2VRM」に写真フォルダをドロップし、**目標身長（cm）**、保存先、ブラウザーを確認して **「処理を開始」** を押します。
 
 1. **写真の整列** — RealityScanが画像を整列し、点群を作ります。
 2. **範囲指定 #1** — 点群を見ながら床面と大まかな範囲を調整し、RealityScanを開いたまま「次へ進む」を押します。
