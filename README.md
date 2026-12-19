@@ -1,5 +1,7 @@
 # IMG2VRM
 
+※AI作成アプリ
+
 撮影した写真から、RealityScan・Mixamo・Shapeweldを使ってVRMを作るWindows用ツールです。メッシュの表示と調整はRealityScanで行います。撮影画像は各自で用意してください。
 
 ## セットアップ
