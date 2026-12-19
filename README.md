@@ -2,8 +2,6 @@
 
 撮影した写真から、RealityScanなどを使ってVRMを作成するWindows用ツールです。このリポジトリには撮影素材や生成物は含まれていません。
 
-画像からメッシュを作る場合は、RealityScanでOBJをエクスポートして設定を書き出し、生成された input/export-template.obj.rsInfo に相当するOBJ出力設定ファイルを、そのパスに配置してください。軸合わせだけなら手元のOBJ・MTL・テクスチャZIPをそのまま開けます。
-
 WORKFLOW→Images / Folder　　画像読み込み
 ALIGNMENT→AlignImages　　点群データ
 TOOLS→Set Ground Plane　　軸合わせ
@@ -25,27 +23,39 @@ mixamo(https://www.mixamo.com/#/)にzipを投げる
 160/13
 
 12.3倍
+## セットアップ（Windows）
+
+Windowsに RealityScan Desktop、Python 3.10以降、Node.js 22.12以降、EdgeまたはChromeをインストールします。取得したリポジトリのルートで、以下を実行します。撮影画像と出力先は利用者が指定します。
+
+```powershell
+python -m pip install -r requirements.txt
+npm --prefix axis-editor ci
+.\Start-Avatar.cmd
+```
+
+RealityScanを標準以外の場所にインストールした場合は、起動前に `$env:REALITYSCAN_EXE = 'D:\Apps\RealityScan\RealityScan.exe'` のように設定します。コマンドラインでは `--realityscan` でも指定できます。
+
 ## 自動化スクリプト（Windows）
 
 Python 3.10 以降と RealityScan Desktop を使用します。PowerShell でこのフォルダを開いて実行します。
 
 ```powershell
-python scan_to_avatar.py align input/photos output/run/aligned.rsproj --image-pattern "*.jpg" --initial-region
-python scan_to_avatar.py build output/run/aligned.rsproj output/run/mesh.rsproj
+python scan_to_avatar.py align "D:/captures/session" output/run/aligned.rsproj --image-pattern "*.jpg" --initial-region
+# RealityScanで床面と範囲を調整し、プロジェクトと範囲ファイルを保存
+python scan_to_avatar.py build output/run/aligned.rsproj output/run/mesh.rsproj --region-file output/run/adjusted.rsbox
 python scan_to_avatar.py export output/run/mesh.rsproj output/run/export --measured-height 13 --target-height 160
 ```
 
-1. `align` は画像を整列し、最大コンポーネントを保存します。上の例では `*.jpg` で撮影画像を選びます。撮影画像だけのフォルダなら `--image-pattern` は省略できます。RealityScanで `aligned.rsproj` を開き、人物の向きと床面を調整し、人物を囲む再構成範囲を設定して保存します。
+1. `align` は画像を整列し、最大コンポーネントを保存します。上の例では `*.jpg` で撮影画像を選びます。撮影画像だけのフォルダなら `--image-pattern` は省略できます。RealityScanで `aligned.rsproj` を開き、床面を調整してプロジェクトを保存します。人物を囲む再構成範囲を設定し、`adjusted.rsbox` として書き出してから、生成コマンドに渡します。
 2. `build` は Normal Detail、約69,500頂点への簡略化、テクスチャ生成を実行します。書き出しの上限は70,000頂点です。範囲を自動設定する場合は `--auto-region` を指定できます。自動範囲には背景が含まれることがあるため、人物用には上記の手順で床面と範囲を確認します。
-3. `mesh.rsproj` の `Avatar70k` で足先から頭頂までを Define Distance で測り、その値を `--measured-height` に渡します。例の `160 / 13` は約 `12.3076923077` 倍です。スクリプトは丸め前の比率を Scene Transformation のX・Y・Zに適用し、OBJ・MTL・テクスチャの3ファイルを `mixamo.zip` にまとめます。出力設定には既存OBJの `.rsInfo` を使います。別の設定を使う場合は `--template` で指定できます。
+3. `mesh.rsproj` の `Avatar70k` で足先から頭頂までを Define Distance で測り、その値を `--measured-height` に渡します。例の `160 / 13` は約 `12.3076923077` 倍です。スクリプトは丸め前の比率を Scene Transformation のX・Y・Zに適用し、OBJ・MTL・テクスチャの3ファイルを `mixamo.zip` にまとめます。標準の出力設定は `config/realityscan-obj.xml` に同梱しています。別の設定は `--template` で指定できます。
 4. [Mixamo](https://www.mixamo.com/#/) に `mixamo.zip` をアップロードし、顎・手首・肘・膝・股にマーカーを置きます。リグ生成後、T-Poseを選び、スキン付きのFBX Binaryをダウンロードします。
 5. [Shapeweld](https://shapeweld.com/ja/tools/fbx-to-vrm) にFBXを渡し、VRMを保存します。
-
 
 RealityScanの実行ファイルを個別に指定する場合は、サブコマンドの前に `--realityscan "C:/path/to/RealityScan.exe"` を追加します。再実行時は新しい出力パスを指定してください。既存OBJからZIPだけを作る場合は以下を実行します。OBJに適用済みの倍率はそのままです。
 
 ```powershell
-python scan_to_avatar.py package input/photos/mesh_Model.obj output/run/existing-mixamo.zip
+python scan_to_avatar.py package "D:/models/avatar.obj" output/run/existing-mixamo.zip
 ```
 
 ## 3Dモデルの軸合わせアプリ
@@ -53,7 +63,7 @@ python scan_to_avatar.py package input/photos/mesh_Model.obj output/run/existing
 RealityScanのエクスポート後、Mixamoにアップロードする前に使います。Node.js 20.19以降または22.12以降と、WebGL対応のブラウザーが必要です。
 
 ```powershell
-cd .\axis-editor
+cd axis-editor
 npm ci
 npm run dev
 ```
@@ -71,15 +81,15 @@ npm run dev
 Windows、RealityScan、Microsoft Edge、PythonとNumPy、Node.js 22.12以降を使用します。初回セットアップは以下です。
 
 ```powershell
-cd .\axis-editor
+python -m pip install -r requirements.txt
+cd axis-editor
 npm ci
-python -m pip install numpy
 ```
 
 写真から開始する例です。パスは `axis-editor` からの相対パスです。
 
 ```powershell
-npm run workflow -- --images ../input/photos --image-pattern "*.jpg" --output ../output/run1 --target-height 160
+npm run workflow -- --images "D:/captures/session" --image-pattern "*.jpg" --output ../output/run1 --target-height 160
 ```
 
 処理が止まる箇所だけ操作します。

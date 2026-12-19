@@ -11,11 +11,11 @@ test('front selection rotates the view azimuth onto +Z and rejects a top view', 
   assert.throws(() => facingYaw(0, new Vector3(0, 100, 0.01)), /正面/);
 });
 
-test('RealityScan ZIP preserves textures, topology and scale after rotation', async () => {
+test('RealityScan ZIP preserves textures, topology and scale after rotation', () => {
   const source = readZip(zipSync({
-    'mesh.obj': strToU8('mtllib mesh.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n'),
-    'mesh.mtl': strToU8('newmtl material\nmap_Kd texture.png\n'),
-    'texture.png': Uint8Array.of(1, 2, 3),
+    'mesh.obj': strToU8('mtllib mesh.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nusemtl avatar\nf 1/1 2/2 3/3\n'),
+    'mesh.mtl': strToU8('newmtl avatar\nmap_Kd texture.png\n'),
+    'texture.png': new Uint8Array([1, 2, 3]),
   }));
   const output = readZip(exportZip(source, orientation('+Z', 41, -4, 7), 24));
   assert.equal(output.up, '+Y');

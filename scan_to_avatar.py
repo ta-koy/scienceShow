@@ -3,14 +3,14 @@ import math
 import os
 from pathlib import Path
 import re
-from shutil import rmtree
+from shutil import rmtree, which
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-TEMPLATE = ROOT / "input/export-template.obj.rsInfo"
+TEMPLATE = ROOT / "config/realityscan-obj.xml"
 MODEL = "Avatar70k"
 PREVIEW = "AdjustmentPreview"
 MAX_VERTICES = 70000
@@ -21,11 +21,23 @@ PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 
 
 def find_realityscan():
-    candidates = sorted((Path.home() / "Epic Games").glob("RealityScan*/RealityScan.exe"), reverse=True)
-    candidates += [Path(os.environ["ProgramFiles"]) / "Epic Games/RealityScan/RealityScan.exe"]
+    custom = os.environ.get("REALITYSCAN_EXE")
+    if custom:
+        path = Path(custom).expanduser()
+        if path.is_file():
+            return path.resolve()
+        raise ValueError(f"REALITYSCAN_EXE のファイルが見つかりません: {path}")
+    on_path = which("RealityScan.exe")
+    if on_path:
+        return Path(on_path).resolve()
+    roots = [Path(folder) for name in ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA")
+             if (folder := os.environ.get(name))]
+    roots.append(Path.home())
+    candidates = [path for folder in roots for path in
+                  sorted((folder / "Epic Games").glob("RealityScan*/RealityScan.exe"), reverse=True)]
     executable = next((path for path in candidates if path.is_file()), None)
     if executable is None:
-        raise ValueError("RealityScan.exe を --realityscan で指定してください")
+        raise ValueError("RealityScan.exe が見つかりません。REALITYSCAN_EXE または --realityscan で指定してください。")
     return executable
 
 

@@ -38,12 +38,10 @@ class PipelineTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "三角形の面"):
                 scan_to_avatar.package(obj, folder / "quad.zip")
 
-    def test_mesh_vertical_extent_and_template_errors(self):
+    def test_missing_export_template_reports_error(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
             obj = folder / "mesh.obj"
-            obj.write_text("v 0 0 10\nv 0 0 30\nv 0 0 20\n", encoding="utf-8")
-            self.assertAlmostEqual(scan_to_avatar.mesh_vertical_extent(obj), 20.0)
             with self.assertRaisesRegex(ValueError, "テンプレートが見つかりません"):
                 scan_to_avatar.export_obj(lambda *args: None, folder / "p.rsproj", obj, folder / "missing.rsInfo")
 

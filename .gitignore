@@ -1,10 +1,25 @@
+# Local captures, generated models, calibration data and camera vendor files
 /input/
 /output/
-/配布用_120眼撮影アプリ20261218/
-__pycache__/
-*.pyc
+/calibration/
+/配布用_*/
+MEiS_System_Key
+*.rsproj
+*.rsproj.autosave
+*.rsbox
+*.rsInfo
+*.xmp
+*.fbx
+*.vrm
+*.zip
+
+# Local configuration and dependency caches
 .env
 .env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+.browser-profile/
 node_modules/
 dist/
-.browser-profile/
