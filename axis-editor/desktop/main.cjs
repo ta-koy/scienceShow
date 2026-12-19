@@ -11,7 +11,9 @@ const { outputPath } = require('./naming.cjs');
 const editor = dirname(__dirname);
 const root = dirname(editor);
 const appId = 'ScienceShow.PhotoToVRM';
-const appName = '写真からVRM';
+const appName = 'Christmas Science Studio';
+const appIcon = join(__dirname, 'winter-tree.ico');
+const launchArgs = `"${__filename}"`;
 const flag = { images: '--images', zip: '--from-zip', fbx: '--from-fbx', vrm: '--from-vrm' };
 let win;
 let child;
@@ -299,13 +301,13 @@ app.setAppUserModelId(appId);
 function registerStartShortcut() {
   const programs = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs');
   const link = join(programs, appName + '.lnk');
-  const args = `"${__filename}"`;
   if (existsSync(link)) {
     const previous = shell.readShortcutLink(link);
-    if (previous.target === process.execPath && previous.args === args && previous.appUserModelId === appId) return;
+    if (previous.target === process.execPath && previous.args === launchArgs && previous.cwd === editor &&
+        previous.appUserModelId === appId && previous.icon === appIcon && previous.iconIndex === 0) return;
   }
   if (!shell.writeShortcutLink(link, {
-    target: process.execPath, args, cwd: editor, description: appName, appUserModelId: appId,
+    target: process.execPath, args: launchArgs, cwd: editor, description: appName, appUserModelId: appId, icon: appIcon, iconIndex: 0,
   })) throw new Error('スタートメニューのショートカットを作成できませんでした。');
 }
 
@@ -317,15 +319,24 @@ else {
   });
   app.whenReady().then(() => {
     try {
-      registerStartShortcut();
+      if (process.platform === 'win32') registerStartShortcut();
     } catch (error) {
       console.error(error.message);
     }
     win = new BrowserWindow({
-      title: appName, width: 1080, height: 780, minWidth: 720, minHeight: 560,
-      backgroundColor: '#101813', autoHideMenuBar: true,
+      title: appName, width: 1040, height: 690, minWidth: 720, minHeight: 560,
+      icon: join(__dirname, 'winter-tree.png'),
+      backgroundColor: '#f7f6f2', autoHideMenuBar: true, show: false,
       webPreferences: { preload: join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
+    if (process.platform === 'win32') {
+      win.setAppDetails({
+        appId,
+        appIconPath: appIcon,
+        relaunchCommand: `"${process.execPath}" ${launchArgs}`,
+        relaunchDisplayName: appName,
+      });
+    }
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     win.on('close', (event) => {
@@ -342,6 +353,7 @@ else {
       }
     });
     win.loadFile(join(__dirname, 'index.html'));
+    win.show();
   });
   app.on('window-all-closed', () => app.quit());
 }

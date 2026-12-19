@@ -1,22 +1,28 @@
-# scienceShow
+# Christmas Science Studio
 
 撮影した写真から、RealityScan・Mixamo・Shapeweldを使ってVRMを作るWindows用ツールです。メッシュの表示と調整はRealityScanで行います。撮影画像は各自で用意してください。
 
 ## セットアップ
 
-Windowsに **RealityScan Desktop、Python 3.10以上、Node.js 22.12以上、EdgeまたはChrome** をインストールします。GitHubから取得したフォルダでPowerShellを開き、以下を実行します。
+1. Windowsに **RealityScan Desktop、Python 3.10以上、Node.js 22.12以上、EdgeまたはChrome** を用意します。PowerShellで `python --version` と `node --version` が実行できることを確認してください。
+2. [GitHubからZIPをダウンロード](https://github.com/ta-koy/scienceShow/archive/refs/heads/main.zip)して展開します。
+3. 展開したフォルダ内の **Start-Avatar.cmd** をダブルクリックします。初回はElectronと、必要に応じてPythonの依存パッケージをインストールするため、インターネット接続が必要です。
 
-```powershell
-python -m pip install -r requirements.txt
-npm --prefix axis-editor ci
-.\Start-Avatar.cmd
-```
+2回目以降は、同じファイルかスタートメニューの **Christmas Science Studio** から起動できます。タスクバーに置くには、スタートメニューのアプリを右クリックして **タスクバーにピン留めする** を選びます。
 
-RealityScanが見つからない場合は、アプリを起動する前に `$env:REALITYSCAN_EXE = 'D:\Apps\RealityScan\RealityScan.exe'` のように実際のパスを指定してください。
+### 起動できないとき
+
+- `python` や `node` が見つからない場合は、インストール時にPATHへ追加し、PowerShellを開き直してください。
+- RealityScanが見つからない場合は、展開したフォルダでPowerShellを開き、実際のパスを指定して起動します。
+
+  ```powershell
+  $env:REALITYSCAN_EXE = 'D:\Apps\RealityScan\RealityScan.exe'
+  .\Start-Avatar.cmd
+  ```
 
 ## 写真からVRMを作る
 
-「写真からVRM」に写真フォルダをドロップし、**目標身長（cm）**、保存先、ブラウザーを確認して **「処理を開始」** を押します。
+「Christmas Science Studio」に写真フォルダをドロップし、**目標身長（cm）**、保存先、ブラウザーを確認して **「処理を開始」** を押します。
 
 1. **写真の整列** — RealityScanが画像を整列し、点群を作ります。
 2. **範囲指定** — 床面と人物を囲む大まかな範囲を調整し、RealityScanを開いたまま「次へ進む」を押します。
@@ -32,4 +38,4 @@ RealityScanが見つからない場合は、アプリを起動する前に `$env
 
 作業フォルダをアプリにドロップして **「処理を再開」** を押します。特定の工程をやり直すには、進捗欄の工程ボタンを選びます。調整済みZIP、リグ付きFBX、変換済みVRMからも開始できます。
 
-ターミナルから使う場合は、`npm --prefix axis-editor run workflow -- --help` で引数を確認できます。
+初回セットアップ後にターミナルから使う場合は、`npm --prefix axis-editor run workflow -- --help` で引数を確認できます。
