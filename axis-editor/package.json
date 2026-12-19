@@ -4,18 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
     "test": "node --test",
     "workflow": "node workflow.js",
     "app": "electron desktop/main.cjs"
   },
-  "dependencies": {
-    "fflate": "^0.8.2",
-    "three": "^0.184.0"
-  },
   "devDependencies": {
-    "electron": "^45.8.2",
-    "vite": "^8.0.0"
+    "electron": "^45.8.2"
   }
 }

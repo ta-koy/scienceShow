@@ -1,6 +1,6 @@
 # scienceShow
 
-撮影した写真から、RealityScan・Mixamo・Shapeweldを使ってVRMを作るWindows用ツールです。撮影画像は各自で用意してください。
+撮影した写真から、RealityScan・Mixamo・Shapeweldを使ってVRMを作るWindows用ツールです。メッシュの表示と調整はRealityScanで行います。撮影画像は各自で用意してください。
 
 ## セットアップ
 
