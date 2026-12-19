@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>写真からVRM</title>
+  <link rel="stylesheet" href="desktop.css">
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <header><div class="app-mark" aria-hidden="true">↗</div><h1>写真からVRM</h1></header>
+  <main>
+    <div class="input-column">
+      <section class="card source" aria-labelledby="source-title">
+        <h2 id="source-title">入力</h2>
+        <button id="drop" class="drop" type="button">
+          <span class="folder" aria-hidden="true">⇩</span>
+          <strong id="drop-title">写真フォルダをドロップ</strong>
+          <span id="drop-hint">クリックしてフォルダを選ぶこともできます</span>
+        </button>
+        <button id="file" type="button" class="text-button">ZIP・FBX・VRMを開く</button>
+        <p id="selection-error" class="error" role="alert" hidden></p>
+      </section>
+
+      <section class="card settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">出力設定</h2>
+        <label for="height">目標身長</label>
+        <div class="units"><input id="height" type="number" min="0.1" step="0.1" value="160"><span>cm</span></div>
+        <label for="output">保存先</label>
+        <div class="path"><input id="output" type="text" placeholder="フォルダを選ぶと自動設定"><button id="output-pick" type="button">参照</button></div>
+        <label for="browser">Mixamo・Shapeweldで使うブラウザー</label>
+        <select id="browser">
+          <option value="edge">Microsoft Edge</option>
+          <option value="chrome">Google Chrome</option>
+        </select>
+        <div class="run-actions">
+          <button id="start" class="primary" type="button" disabled>処理を開始</button>
+          <button id="stop" type="button" hidden>処理を中止</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="card progress" aria-labelledby="progress-title">
+      <h2 id="progress-title">処理の進捗</h2>
+      <ol id="steps">
+        <li data-step="align"><button type="button" disabled>写真の整列</button></li>
+        <li data-step="region"><button type="button" disabled>床面と再構成範囲（点群）</button></li>
+        <li data-step="build"><button type="button" disabled>メッシュとテクスチャの生成</button></li>
+        <li data-step="refine"><button type="button" disabled>床面と再構成範囲（メッシュで微調整）</button></li>
+        <li data-step="measure"><button type="button" disabled>身長の測定と正面合わせ</button></li>
+        <li data-step="rig"><button type="button" disabled>Mixamoでリグを設定</button></li>
+        <li data-step="convert"><button type="button" disabled>VRMに変換・身長を補正</button></li>
+      </ol>
+      <div id="status" role="status">写真フォルダを選択してください。</div>
+      <div id="scan-tools" hidden>
+        <button type="button" data-scan="ground">床面調整を開く</button>
+        <button type="button" data-scan="mesh" hidden>メッシュを面表示</button>
+        <button type="button" data-scan="region">範囲指定を開く</button>
+      </div>
+      <form id="checkpoint" hidden>
+        <div id="web-tools" hidden>
+          <button id="open-web" type="button">選択中のブラウザーで開く</button>
+          <button id="show-upload" type="button">アップロードするファイルを表示</button>
+        </div>
+        <label id="measurement-input" hidden><span id="measurement-label">RealityScanで測った距離</span>
+          <input id="measured-height" type="number" step="any" inputmode="decimal" disabled>
+        </label>
+        <div class="checkpoint-actions">
+          <button id="next" class="primary" type="submit">次へ進む</button>
+        </div>
+      </form>
+      <button id="reveal" type="button" hidden>出力フォルダを開く</button>
+      <details id="log-panel"><summary>処理ログ</summary><pre id="log"></pre></details>
+    </section>
+  </main>
+</body>
+</html>

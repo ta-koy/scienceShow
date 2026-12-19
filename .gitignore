@@ -1,0 +1,10 @@
+/input/
+/output/
+/配布用_120眼撮影アプリ20261218/
+__pycache__/
+*.pyc
+.env
+.env.*
+node_modules/
+dist/
+.browser-profile/
