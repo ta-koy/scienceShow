@@ -93,7 +93,7 @@ button:disabled { opacity: .56; cursor: default; }
   margin: 6px 0 3px;
   font-size: 12px;
 }
-.units, .path, .run-actions, #web-tools { display: flex; align-items: center; gap: 6px; }
+.units, .path, .run-actions { display: flex; align-items: center; gap: 6px; }
 .units input { width: 88px; }
 .units span { color: var(--muted); }
 .path input { flex: 1; }
@@ -129,10 +129,6 @@ li.done > button::before { content: "✓"; color: var(--accent); }
 }
 #checkpoint, #reveal { flex: none; }
 #checkpoint input { display: block; width: 100%; margin-top: 3px; }
-#scan-tools, #web-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-#scan-tools { flex: none; margin-bottom: 5px; }
-#scan-tools button { font-size: 12px; }
-#web-tools button { font-size: 12px; }
 .checkpoint-actions { margin-top: 6px; }
 .checkpoint-actions button { width: 100%; }
 .error { color: #982e24; font-size: 12px; margin: 4px 0 0; overflow-wrap: anywhere; max-height: 3em; overflow: auto; }

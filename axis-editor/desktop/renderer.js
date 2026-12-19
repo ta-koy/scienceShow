@@ -2,13 +2,20 @@ const $ = (id) => document.getElementById(id);
 const steps = [...document.querySelectorAll('#steps li')];
 const drop = $('drop');
 const state = { selection: null, running: false, savedOutput: null, stages: [], checkpoint: false, complete: false };
-const groups = { axis: 'rig', export: 'measure', final: 'convert' };
+const groups = { axis: 'web', export: 'measure', rig: 'web', convert: 'web', final: 'web' };
 const browser = $('browser');
 browser.value = localStorage.getItem('avatar-browser') === 'chrome' ? 'chrome' : 'edge';
 
 function error(message) {
   $('selection-error').textContent = message || '';
   $('selection-error').hidden = !message;
+}
+
+function availableStep(row) {
+  const id = row.dataset.step;
+  if (id !== 'web') return state.stages.find((stage) => stage === id);
+  if (state.running && row.firstElementChild.getAttribute('aria-current') === 'step') return;
+  return ['convert', 'rig'].find((stage) => state.stages.includes(stage));
 }
 
 function controls() {
@@ -21,7 +28,7 @@ function controls() {
   $('stop').hidden = !running;
   for (const row of steps) {
     row.firstElementChild.disabled = !selection || (running && !state.checkpoint)
-      || !state.stages.includes(row.dataset.step);
+      || !availableStep(row);
   }
 }
 
@@ -104,14 +111,16 @@ $('start').addEventListener('click', () => action(() => start()));
 $('stop').addEventListener('click', () => action(() => avatar.stop()));
 for (const row of steps) {
   row.firstElementChild.addEventListener('click', () => action(async () => {
+    const stage = availableStep(row);
+    if (!stage) return;
     if (!state.running) {
-      await start(row.dataset.step);
+      await start(stage);
       return;
     }
     await checkpointAction(async () => {
       state.checkpoint = false;
       try {
-        await avatar.selectStage(row.dataset.step);
+        await avatar.selectStage(stage);
       } catch (cause) {
         state.checkpoint = true;
         throw cause;
@@ -121,10 +130,8 @@ for (const row of steps) {
 }
 browser.addEventListener('change', () => {
   localStorage.setItem('avatar-browser', browser.value);
-  action(() => avatar.browser(browser.value, !$('web-tools').hidden));
+  action(() => avatar.browser(browser.value));
 });
-$('open-web').addEventListener('click', () => action(() => avatar.browser(browser.value, true)));
-$('show-upload').addEventListener('click', () => action(() => avatar.showUpload()));
 async function checkpointAction(task) {
   $('next').disabled = true;
   steps.forEach((row) => { row.firstElementChild.disabled = true; });
@@ -134,16 +141,6 @@ async function checkpointAction(task) {
     $('next').disabled = false;
     controls();
   }
-}
-for (const button of document.querySelectorAll('[data-scan]')) {
-  button.addEventListener('click', () => action(async () => {
-    button.disabled = true;
-    try {
-      await avatar.openScanTool(button.dataset.scan);
-    } finally {
-      button.disabled = false;
-    }
-  }));
 }
 $('reveal').addEventListener('click', () => action(() => avatar.reveal()));
 $('checkpoint').addEventListener('submit', (event) => {
@@ -179,16 +176,12 @@ avatar.onUpdate((event) => {
     state.checkpoint = isCheckpoint;
     state.stages = event.stages ?? [];
     const measuring = isCheckpoint && event.id === 'measure';
-    const settingRegion = isCheckpoint && ['region', 'refine'].includes(event.id);
-    $('web-tools').hidden = !isCheckpoint || !event.upload;
+    if (event.upload) $('reveal').hidden = true;
     $('next').textContent = event.upload ? (event.id === 'rig' ? 'FBXを選ぶ' : 'VRMを選ぶ') : '次へ進む';
     $('measurement-input').hidden = !measuring;
     $('measured-height').disabled = !measuring;
     $('measured-height').required = measuring;
     if (measuring) $('measured-height').value = '';
-    $('scan-tools').hidden = !settingRegion && !measuring;
-    document.querySelector('[data-scan="region"]').hidden = !settingRegion;
-    document.querySelector('[data-scan="mesh"]').hidden = !measuring && !(settingRegion && event.hasPreview);
     $('checkpoint').hidden = !isCheckpoint;
     controls();
   } else if (event.type === 'mesh-ready') {
@@ -197,7 +190,7 @@ avatar.onUpdate((event) => {
   } else if (event.type === 'result') {
     state.complete = true;
     state.checkpoint = false;
-    $('checkpoint').hidden = $('scan-tools').hidden = $('web-tools').hidden = true;
+    $('checkpoint').hidden = true;
     steps.forEach((row) => {
       row.className = 'done';
       row.firstElementChild.removeAttribute('aria-current');
@@ -218,7 +211,7 @@ avatar.onUpdate((event) => {
     state.savedOutput = event.stages ? event.output : null;
     state.stages = event.stages ?? state.selection?.stages ?? [];
     state.complete = Boolean(event.complete && event.stages);
-    $('checkpoint').hidden = $('scan-tools').hidden = $('web-tools').hidden = true;
+    $('checkpoint').hidden = true;
     if (event.stages) {
       const name = event.name ?? '作業フォルダ';
       state.selection = {

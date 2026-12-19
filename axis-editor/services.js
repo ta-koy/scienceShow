@@ -19,15 +19,18 @@ export function browserName(browser) {
   return browsers[browser].name;
 }
 
-export async function openWebStage(browser, stage) {
+export async function openWebStage(browser, stage, ...additionalStages) {
   const name = browserName(browser);
-  if (!Object.hasOwn(sites, stage)) throw new Error('現在は外部サイトを開く工程ではありません。');
+  const stages = [stage, ...additionalStages];
+  if (stages.some((id) => !Object.hasOwn(sites, id))) {
+    throw new Error('現在は外部サイトを開く工程ではありません。');
+  }
   const executable = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
     .filter(Boolean)
     .map((directory) => join(directory, ...browsers[browser].path))
     .find(existsSync);
   if (!executable) throw new Error(`${name}が見つかりません。ブラウザー設定を確認してください。`);
-  const child = spawn(executable, [sites[stage]], { detached: true, stdio: 'ignore' });
+  const child = spawn(executable, stages.map((id) => sites[id]), { detached: true, stdio: 'ignore' });
   try {
     await once(child, 'spawn');
   } catch {

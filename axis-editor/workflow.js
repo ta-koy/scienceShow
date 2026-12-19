@@ -3,9 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { copyFile, rename } from 'node:fs/promises';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { browserName, openWebStage, validateDownload } from './services.js';
 import stageFiles from './stages.cjs';
 
@@ -100,61 +101,45 @@ async function launch(executable, args) {
   return child.pid;
 }
 
-async function launchScan(executable, file, tool = 'region', model = tool === 'ground' ? 'Avatar70k' : undefined, box) {
+async function launchScan(executable, file, model, box) {
   await python('scan_to_avatar.py', '--realityscan', executable, 'close');
-  const project = basename(file, extname(file));
   const selection = [...(model ? ['-selectModel', model] : []), ...(box ? ['-setReconstructionRegion', box] : [])];
   const instance = `avatar${randomUUID().slice(0, 8)}`;
-  const pid = await launch(executable, ['-setInstanceName', instance, '-load', file, '-selectMaximalComponent', ...selection]);
-  appEvent({ type: 'scan', pid, project, solid: Boolean(model) });
-  const helper = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-File', join(import.meta.dirname, 'open-scan-tool.ps1'),
-    '-TargetId', String(pid), '-ProjectName', project, '-Tool', tool, '-DefaultViews',
-    ...(model ? ['-Solid', ...(tool === 'region' && model === 'Avatar70k' ? ['-Texture'] : [])] : [])],
-  { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 });
-  helper.stdout.pipe(process.stdout, { end: false });
-  helper.stderr.pipe(process.stderr, { end: false });
-  try {
-    const [code] = await once(helper, 'close');
-    if (code === 0) return { pid, project, instance, viewReady: true };
-  } catch (error) {
-    console.warn(error.message);
-  }
-  console.warn(tool === 'region'
-    ? '調整ハンドルが表示されない場合は、RealityScanの3Dビューでボックスの縁をクリックしてください。'
-    : 'RealityScanの SCENE 3D / TOOLS で Set Ground Plane を開いてください。');
-  return { pid, project, instance, viewReady: false };
+  await launch(executable, ['-setInstanceName', instance, '-load', file, '-selectMaximalComponent', ...selection]);
+  return { executable, file, instance };
 }
 
-async function captureRegion(executable, scan, path) {
-  const pending = `${path}.${randomUUID()}.rsbox`;
-  const command = spawn(executable, ['-delegateTo', scan.instance, '-exportReconstructionRegion', pending],
-    { windowsHide: true, timeout: 20_000, stdio: 'ignore' });
+async function runScanCommand(executable, args) {
+  const command = spawn(executable, args, { windowsHide: true, timeout: 30_000, stdio: 'ignore' });
   const [code] = await once(command, 'close');
-  const wait = spawn(executable, ['-waitCompleted', scan.instance],
-    { windowsHide: true, timeout: 20_000, stdio: 'ignore' });
-  await once(wait, 'close');
-  if (code !== 0 || !existsSync(pending)) {
-    rmSync(pending, { force: true });
-    throw new Error('調整した範囲を書き出せませんでした。「範囲指定」を開き直し、RealityScanを開いたまま次へ進んでください。');
+  if (code !== 0) {
+    throw new Error('RealityScanのコマンドが完了しませんでした。RealityScanを開いたまま操作してください。');
   }
+}
+
+async function saveScanRegion({ executable, instance, file }, commands = []) {
+  const original = statSync(file, { bigint: true }).mtimeNs;
+  await runScanCommand(executable, ['-delegateTo', instance, ...commands, '-save', file]);
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const saved = statSync(file, { bigint: true, throwIfNoEntry: false });
+    if (saved && saved.size > 0n && saved.mtimeNs !== original &&
+        readFileSync(file, 'utf8').trimEnd().endsWith('</RealityScan>')) return;
+    await delay(250);
+  }
+  throw new Error('RealityScanの保存を確認できませんでした。調整画面を開き直し、開いたまま次へ進んでください。');
+}
+
+async function captureRegion(scan, path) {
+  const pending = `${path}.${randomUUID()}.rsbox`;
   try {
-    await saveScanRegion(scan);
+    await saveScanRegion(scan, ['-exportReconstructionRegion', pending]);
+    if (!existsSync(pending)) throw new Error('調整した範囲を書き出せませんでした。');
     await rename(pending, path);
   } catch (error) {
     rmSync(pending, { force: true });
     throw error;
   }
-}
-
-async function saveScanRegion({ pid, project }) {
-  const helper = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-File', join(import.meta.dirname, 'open-scan-tool.ps1'),
-    '-TargetId', String(pid), '-ProjectName', project, '-Tool', 'save'],
-  { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], timeout: 35_000 });
-  helper.stderr.pipe(process.stderr, { end: false });
-  const [code] = await once(helper, 'close');
-  if (code !== 0) throw new Error('RealityScanのプロジェクトを保存できませんでした。Ctrl+Sを押して保存確認を済ませてから再開してください。');
 }
 
 async function importFile(source, destination) {
@@ -250,16 +235,20 @@ async function main() {
   if (!opts['until-axis']) await pythonOutput('import numpy');
 
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const checkpoint = async (message, id, upload, hasPreview) => {
+  const checkpoint = async (message, id, upload) => {
     const stages = availableStages(directory, config, id);
-    appEvent({ type: 'checkpoint', id, message, upload, hasPreview, stages });
+    appEvent({ type: 'checkpoint', id, message, upload, stages });
     const answer = await terminal.question(opts.app ? '' : `\n${message}\n> `);
     if (opts.app && answer.startsWith(':stage:')) throw new SelectStage(answer.slice(7), stages);
     return answer;
   };
+  let openedWebPages = false;
   const webDownload = async (id, message, upload, destination) => {
     if (!opts.app) {
-      await openWebStage(browser, id);
+      if (!openedWebPages) {
+        await openWebStage(browser, 'rig', 'convert');
+        openedWebPages = true;
+      }
       console.log(`アップロードするファイル: ${upload}`);
     }
     for (;;) {
@@ -291,7 +280,7 @@ async function main() {
     if (!existsSync(raw) && !existsSync(fbx)) {
       if (!existsSync(oriented)) {
         if (input.kind === 'zip') {
-          if (target !== 'rig') {
+          if (!opts.app && target !== 'rig') {
             await checkpoint('正面と上下を調整済みのMixamo用ZIPを使います。確認したら次へ進んでください。', 'axis');
           }
           await importFile(input.path, oriented);
@@ -313,17 +302,17 @@ async function main() {
               try {
                 await checkpoint('整列済みの点群で床面と大まかな範囲を調整してください。RealityScanを開いたまま次へ進むと保存します。', 'region');
               } catch (error) {
-                if (error instanceof SelectStage && error.target === 'build') await captureRegion(app, scan, regionBox);
+                if (error instanceof SelectStage && error.target === 'build') await captureRegion(scan, regionBox);
                 throw error;
               }
-              await captureRegion(app, scan, regionBox);
+              await captureRegion(scan, regionBox);
               config.regionReady = true;
               store();
             }
             stage('build', 'メッシュ生成・簡略化・テクスチャ生成を実行しています。');
             const buildSource = existsSync(regionProject) ? regionProject : project;
             if (existsSync(regionProject) && !existsSync(regionBox)) {
-              throw new Error('調整した範囲が保存されていません。「範囲指定」から調整し直してください。');
+              throw new Error('調整した範囲が保存されていません。「範囲指定 #1」から調整し直してください。');
             }
             await python('scan_to_avatar.py', 'build', buildSource, model,
               ...(existsSync(regionBox) ? ['--region-file', regionBox] : []));
@@ -334,11 +323,13 @@ async function main() {
               await python('scan_to_avatar.py', 'copy-project', model, refinement);
             }
             if (!existsSync(refinedBox)) {
-              const scan = await launchScan(app, refinement, 'region', 'Avatar70k',
+              const scan = await launchScan(app, refinement, 'Avatar70k',
                 existsSync(regionBox) ? regionBox : undefined);
-              await checkpoint('生成したメッシュを見ながら床面と範囲を微調整してください。次へ進むと、既存のテクスチャを保ったままメッシュを切り抜きます。',
-                'refine', undefined, true);
-              await captureRegion(app, scan, refinedBox);
+              await checkpoint(
+                'RealityScanの Set Ground Plane で、靴底の高さにある両足の中央をグリッドの原点に合わせ、頭を +Z、顔を -Y に向けます。必要に応じて Solid に切り替え、Set Reconstruction Region で範囲を調整します。RealityScanを開いたまま次へ進むと、原点と範囲を保存します。',
+                'refine',
+              );
+              await captureRegion(scan, refinedBox);
             }
             stage('refine', '生成済みのメッシュを微調整した範囲で切り抜いています。');
             await python('scan_to_avatar.py', 'crop', refinement, refined, '--region-file', refinedBox);
@@ -349,13 +340,12 @@ async function main() {
           appEvent({ type: 'mesh-ready', path: measurementModel });
           if (!config.scanMeasuredHeight) {
             if (!existsSync(axisProject)) {
-              stage('measure', '身長と正面の調整用プロジェクトを別に保存しています。');
+              stage('measure', '身長の測定用プロジェクトを別に保存しています。');
               await python('scan_to_avatar.py', 'copy-project', measurementModel, axisProject);
             }
             stage('measure', 'RealityScanで身長の測定を開いています。');
-            const scan = await launchScan(app, axisProject, 'ground', 'Avatar70k', measurementBox);
-            const instructions = 'RealityScanの Set Ground Plane で頭を +Z、顔を -Y に向けます。F4（Define Distance）で靴底と頭頂を測り、プロジェクトを保存して、表示された距離の数値を入力してください。';
-            const viewInstructions = `身長は面表示のメッシュで測定してください。点群が表示されている場合は「メッシュを面表示」を押してください。 ${instructions}`;
+            const scan = await launchScan(app, axisProject, 'Avatar70k', measurementBox);
+            const viewInstructions = 'RealityScanの F4（Define Distance）で、面表示のメッシュの靴底から頭頂までを測り、距離を入力してください。点群が見えている場合は Solid を選んでください。原点や向きの修正は「範囲指定 #2」からやり直せます。';
             let measured;
             do {
               const answer = await checkpoint(viewInstructions, 'measure');
@@ -366,7 +356,7 @@ async function main() {
             store();
           }
           const scratch = join(directory, `export-work-${Date.now()}`);
-          stage('export', 'RealityScanで向きとスケールを反映し、Mixamo用ZIPを書き出しています。');
+          stage('export', 'RealityScanで設定した原点・向きと身長倍率を反映し、Mixamo用ZIPを書き出しています。');
           try {
             await python('scan_to_avatar.py', 'export', existsSync(axisProject) ? axisProject : measurementModel, scratch,
               '--measured-height', config.scanMeasuredHeight, '--target-height', config.chosenHeight ?? height, '--y-up');
@@ -382,12 +372,12 @@ async function main() {
         return;
       }
       await webDownload('rig',
-        '表示されたZIPをMixamoにアップロードし、リグを確定してください。Tポーズ、With Skin、FBX Binaryでダウンロードし、そのFBXを選んでください。',
+        'MixamoにZIPを手動でアップロードし、顎・手首・肘・膝・股の位置を合わせます。T-Pose、With Skin、FBX Binaryでダウンロードし、そのFBXを選んでください。',
         oriented, fbx);
     }
     if (!existsSync(raw)) {
       await webDownload('convert',
-        '表示されたFBXをShapeweldにアップロードし、変換後にダウンロードしたVRMを選んでください。',
+        'ShapeweldにFBXを手動でアップロードしてVRMに変換します。ダウンロードしたVRMを選ぶと、目標身長に補正して保存します。',
         fbx, raw);
     }
     const partial = `${vrm}.${Date.now()}.partial`;

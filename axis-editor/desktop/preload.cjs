@@ -7,9 +7,7 @@ contextBridge.exposeInMainWorld('avatar', {
   continue: (measurement) => ipcRenderer.invoke('avatar:continue', measurement),
   stop: () => ipcRenderer.invoke('avatar:stop'),
   selectStage: (stage) => ipcRenderer.invoke('avatar:select-stage', stage),
-  browser: (name, reopen) => ipcRenderer.invoke('avatar:browser', name, reopen),
-  showUpload: () => ipcRenderer.invoke('avatar:web-upload'),
-  openScanTool: (tool) => ipcRenderer.invoke('avatar:scan-tool', tool),
+  browser: (name) => ipcRenderer.invoke('avatar:browser', name),
   reveal: () => ipcRenderer.invoke('avatar:reveal'),
   onUpdate: (callback) => {
     ipcRenderer.on('avatar:update', (_event, value) => callback(value));

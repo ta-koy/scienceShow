@@ -19,7 +19,6 @@ let win;
 let child;
 let prompt;
 let runnableStages = [];
-let scan;
 let result;
 let activeOutput;
 let selectedBrowser = 'edge';
@@ -119,7 +118,8 @@ handle('run', async (request) => {
   }
   if (child) throw new Error('別の処理が実行中です。');
   selectedBrowser = request.browser;
-  prompt = scan = result = webUpload = null;
+  let openedWebPages = false;
+  prompt = result = webUpload = null;
   runnableStages = [];
   stopped = false;
   complete = false;
@@ -152,7 +152,6 @@ handle('run', async (request) => {
       webUpload = event.upload;
       win?.flashFrame(true);
     }
-    if (event.type === 'scan') scan = event;
     if (event.type === 'result' || event.type === 'mesh-ready') result = event.path;
     if (event.type === 'result') {
       complete = true;
@@ -165,8 +164,14 @@ handle('run', async (request) => {
     update(event);
     if (event.type === 'checkpoint' && event.upload) {
       const isCurrent = () => child === processTask && prompt === event.id && uploadCheckpoint === event;
-      openWebStage(selectedBrowser, event.id)
+      if (openedWebPages) {
+        shell.showItemInFolder(event.upload);
+        return;
+      }
+      openedWebPages = true;
+      openWebStage(selectedBrowser, 'rig', 'convert')
         .catch((error) => {
+          openedWebPages = false;
           if (isCurrent()) update({ type: 'browser-error', message: error.message });
         })
         .then(() => {
@@ -184,7 +189,7 @@ handle('run', async (request) => {
     const wasStopped = stopped;
     const wasComplete = complete;
     stopped = false;
-    child = prompt = scan = webUpload = null;
+    child = prompt = webUpload = null;
     runnableStages = [];
     if (code !== 0 && !failed && !wasStopped) update({ type: 'error', message: `処理は終了コード ${code} で止まりました。` });
     const saved = await inspect(output).catch(() => null);
@@ -259,34 +264,11 @@ handle('select-stage', (stage) => {
   prompt = webUpload = null;
   runnableStages = [];
 });
-handle('browser', async (browser, reopen) => {
+handle('browser', async (browser) => {
   const { browserName, openWebStage } = await webServices;
   browserName(browser);
   selectedBrowser = browser;
-  if (reopen && webUpload) await openWebStage(browser, prompt);
-});
-handle('web-upload', () => {
-  if (!webUpload) throw new Error('現在はアップロードを行う工程ではありません。');
-  shell.showItemInFolder(webUpload);
-});
-handle('scan-tool', async (tool) => {
-  const allowed = ['region', 'refine'].includes(prompt) ? ['ground', 'region', ...(scan?.solid ? ['mesh'] : [])]
-    : prompt === 'measure' ? ['ground', 'mesh'] : [];
-  if (!scan || !allowed.includes(tool)) throw new Error('現在の工程ではこのツールを開けません。');
-  const helper = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-File', join(editor, 'open-scan-tool.ps1'), '-TargetId', String(scan.pid),
-    '-ProjectName', scan.project, '-Tool', tool,
-    ...(tool === 'region' ? ['-DefaultViews', ...(scan.solid ? ['-Solid'] : [])] : [])],
-  { windowsHide: true, stdio: 'ignore', timeout: 30_000 });
-  await new Promise((resolve, reject) => {
-    helper.once('error', reject);
-    helper.once('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(tool === 'mesh'
-        ? 'RealityScanの3Dビューを選択して、SCENE 3D → VIEW → Solid を押してください。'
-        : 'RealityScanを前面にし、SCENE 3D → TOOLSから目的のツールを開いてください。'));
-    });
-  });
+  if (webUpload) await openWebStage(browser, 'rig', 'convert');
 });
 handle('reveal', async () => {
   if (result) shell.showItemInFolder(result);
